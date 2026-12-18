@@ -71,6 +71,17 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
             YiHackSwitch(hass, config_entry, "local_record", "Local Record"),
             YiHackSwitch(hass, config_entry, "rotate", "Rotate"),
         ]
+    else:
+        # Unknown firmware: only the switches every known variant provides.
+        _LOGGER.warning(
+            "Unknown hack %s on %s: only common switches are created",
+            config_entry.data[CONF_HACK_NAME],
+            config_entry.data[CONF_NAME],
+        )
+        entities = [
+            YiHackSwitch(hass, config_entry, "switch_on", "Switch On"),
+            YiHackSwitch(hass, config_entry, "rotate", "Rotate"),
+        ]
 
     async_add_entities(entities)
 

@@ -63,6 +63,17 @@ async def async_setup_entry(hass: HomeAssistant, config: ConfigEntry, async_add_
             YiMQTTBinarySensor(config, "status", "Status"),
             YiMQTTBinarySensor(config, "motion_detection", "Motion Detection"),
         ]
+    else:
+        # Unknown firmware: only the sensors every known variant provides.
+        _LOGGER.warning(
+            "Unknown hack %s on %s: only common binary sensors are created",
+            config.data[CONF_HACK_NAME],
+            config.data[CONF_NAME],
+        )
+        entities = [
+            YiMQTTBinarySensor(config, "status", "Status"),
+            YiMQTTBinarySensor(config, "motion_detection", "Motion Detection"),
+        ]
 
     async_add_entities(entities)
 
