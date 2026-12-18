@@ -312,7 +312,7 @@ class YiHackCamera(Camera):
 
         stream_source = await self.stream_source()
         if not stream_source:
-            return super().handle_async_mjpeg_stream(request)
+            return await super().handle_async_mjpeg_stream(request)
 
         stream = CameraMjpeg(self._manager.binary)
         await stream.open_camera(
