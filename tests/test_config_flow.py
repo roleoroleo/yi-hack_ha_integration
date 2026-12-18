@@ -135,3 +135,61 @@ async def test_user_flow_returns_connection_errors(
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": expected_error}
+
+
+def _form_values(result) -> list:
+    """Every default and suggested value a form would send to the browser."""
+    values = []
+    for key in result["data_schema"].schema:
+        if callable(key.default):
+            values.append(key.default())
+        if key.description:
+            values.append(key.description.get("suggested_value"))
+    return values
+
+
+def _reauth_flow(hass, entry) -> YiHackFlowHandler:
+    flow = _flow(hass, "reauth")
+    flow.context["entry_id"] = entry.entry_id
+    return flow
+
+
+@pytest.mark.asyncio
+async def test_reauth_form_does_not_expose_password(hass) -> None:
+    """The stored password is never prefilled in the reauth form."""
+    entry = add_config_entry(
+        hass,
+        title="yi_hack_a2_c01c9f",
+        unique_id="b4:fb:e3:c0:1c:9f",
+        data=_entry_data("192.168.1.51", "b4:fb:e3:c0:1c:9f"),
+    )
+
+    result = await _reauth_flow(hass, entry).async_step_reauth_confirm()
+
+    assert result["type"] is FlowResultType.FORM
+    assert "camera" in _form_values(result)
+    assert "secret" not in _form_values(result)
+
+
+@pytest.mark.asyncio
+async def test_reauth_retry_does_not_echo_password(hass) -> None:
+    """After a rejected attempt the typed password is not sent back either."""
+    entry = add_config_entry(
+        hass,
+        title="yi_hack_a2_c01c9f",
+        unique_id="b4:fb:e3:c0:1c:9f",
+        data=_entry_data("192.168.1.51", "b4:fb:e3:c0:1c:9f"),
+    )
+
+    with patch(
+        "custom_components.yi_hack.config_flow.get_status",
+        side_effect=YiHackAuthenticationError,
+    ):
+        result = await _reauth_flow(hass, entry).async_step_reauth_confirm(
+            {CONF_USERNAME: "admin", CONF_PASSWORD: "wrong"}
+        )
+
+    assert result["errors"] == {"base": "invalid_auth"}
+    assert "admin" in _form_values(result)
+    assert "wrong" not in _form_values(result)
+    assert "secret" not in _form_values(result)

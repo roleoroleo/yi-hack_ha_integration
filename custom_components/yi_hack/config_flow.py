@@ -18,6 +18,11 @@ from homeassistant.const import (
     CONF_USERNAME,
 )
 from homeassistant.helpers.device_registry import format_mac
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
 try:
     from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
@@ -348,20 +353,23 @@ class YiHackFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 )
             errors["base"] = error
 
+        # The stored password is never sent back to the browser: the field
+        # starts empty (an empty value means the camera has no password).
         schema = vol.Schema(
             {
                 vol.Optional(
                     CONF_USERNAME,
                     default=entry.data.get(CONF_USERNAME, DEFAULT_USERNAME),
                 ): str,
-                vol.Optional(
-                    CONF_PASSWORD,
-                    default=entry.data.get(CONF_PASSWORD, DEFAULT_PASSWORD),
-                ): str,
+                vol.Optional(CONF_PASSWORD, default=DEFAULT_PASSWORD): TextSelector(
+                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                ),
             }
         )
-        if user_input:
-            schema = self.add_suggested_values_to_schema(schema, user_input)
+        if user_input and CONF_USERNAME in user_input:
+            schema = self.add_suggested_values_to_schema(
+                schema, {CONF_USERNAME: user_input[CONF_USERNAME]}
+            )
 
         return self.async_show_form(
             step_id="reauth_confirm",
