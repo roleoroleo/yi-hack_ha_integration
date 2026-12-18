@@ -9,7 +9,7 @@ from homeassistant.const import (CONF_HOST, CONF_MAC, CONF_NAME,
                                  CONF_PASSWORD, CONF_USERNAME)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from .common import get_device_info
+from .common import get_device_info, payload_text
 from .const import (ALLWINNER, ALLWINNERV2, CONF_HACK_NAME, DEFAULT_BRAND,
                     CONF_MQTT_PREFIX, MSTAR, SONOFF, V5)
 
@@ -153,10 +153,7 @@ class YiHackSwitch(SwitchEntity):
         @callback
         def message_received(msg):
             """Handle new MQTT messages."""
-            try:
-                payload = msg.payload.decode("utf-8", "ignore")
-            except:
-                payload = msg.payload
+            payload = payload_text(msg.payload)
 
             if payload.lower() in ["yes", "on"]:
                 self._state = True

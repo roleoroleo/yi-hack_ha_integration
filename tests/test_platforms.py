@@ -124,3 +124,18 @@ async def test_select_option_publishes_and_writes_state() -> None:
     )
     assert entity.current_option == "high"
     entity.async_write_ha_state.assert_called_once()
+
+
+async def test_switch_handles_text_payload() -> None:
+    """A str payload (default MQTT encoding) updates the switch state."""
+    entity = _mqtt_entity(switch.YiHackSwitch)
+    entity._mqtt_stat_topic = "yicam/stat/camera/led"
+
+    with patch.object(switch.mqtt, "async_subscribe", AsyncMock()) as subscribe:
+        await entity.async_added_to_hass()
+    message_received = subscribe.call_args.args[2]
+
+    message_received(SimpleNamespace(payload="ON"))
+
+    assert entity.is_on is True
+    entity.async_write_ha_state.assert_called_once()

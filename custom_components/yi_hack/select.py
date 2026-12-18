@@ -10,7 +10,7 @@ from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 
 from homeassistant.helpers.entity import EntityCategory
-from .common import get_device_info
+from .common import get_device_info, payload_text
 from .const import (CONF_HACK_NAME, CONF_MQTT_PREFIX, DEFAULT_BRAND,
                     SONOFF, V5)
 
@@ -78,10 +78,7 @@ class YiHackSelect(SelectEntity):
         @callback
         def message_received(msg):
             """Handle new MQTT messages."""
-            try:
-                payload = msg.payload.decode("utf-8", "ignore")
-            except:
-                payload = msg.payload
+            payload = payload_text(msg.payload)
 
             self._state = payload.lower()
             self.async_write_ha_state()

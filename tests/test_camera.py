@@ -1,5 +1,6 @@
 """Tests for the yi-hack camera entity."""
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
@@ -100,3 +101,22 @@ def test_camera_state_comes_from_home_assistant(camera_class) -> None:
 
     assert camera.is_on is False
     assert camera.state == CameraState.IDLE
+
+
+async def test_camera_handles_bytes_payload() -> None:
+    """The camera status topic is subscribed raw, so bytes are decoded."""
+    camera = YiHackCamera.__new__(YiHackCamera)
+    camera.hass = Mock()
+    camera._name = "yi_hack_a2_c01c9f Cam"
+    camera._mqtt_stat_topic = "yicam/stat/camera/switch_on"
+    camera._state = True
+    camera.async_write_ha_state = Mock()
+
+    with patch.object(camera_module.mqtt, "async_subscribe", AsyncMock()) as subscribe:
+        await camera.async_added_to_hass()
+    message_received = subscribe.call_args.args[2]
+
+    message_received(SimpleNamespace(payload=b"no"))
+
+    assert camera.is_on is False
+    camera.async_write_ha_state.assert_called_once()

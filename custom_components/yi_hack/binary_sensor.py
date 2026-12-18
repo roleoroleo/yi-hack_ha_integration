@@ -12,7 +12,7 @@ from homeassistant.const import (CONF_HOST, CONF_MAC, CONF_NAME, CONF_PASSWORD,
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import event
-from .common import get_device_info
+from .common import get_device_info, payload_text
 from .const import (ALLWINNER, ALLWINNERV2, CONF_ANIMAL_DETECTION_MSG,
                     CONF_BABY_CRYING_MSG, CONF_BIRTH_MSG, CONF_HACK_NAME,
                     CONF_HUMAN_DETECTION_MSG, CONF_MOTION_START_MSG,
@@ -164,10 +164,7 @@ class YiMQTTBinarySensor(BinarySensorEntity):
         @callback
         def message_received(msg):
             """Handle new MQTT messages."""
-            try:
-                payload = msg.payload.decode("utf-8", "ignore")
-            except:
-                payload = msg.payload
+            payload = payload_text(msg.payload)
 
             if payload == self._payload_on:
                 self._state = True

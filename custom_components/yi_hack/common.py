@@ -107,6 +107,17 @@ def _get_json(config: Mapping[str, Any], path: str) -> dict[str, Any]:
     return payload
 
 
+def payload_text(payload: str | bytes | bytearray) -> str:
+    """Return an MQTT payload as text.
+
+    Subscriptions with the default encoding already deliver ``str``; those
+    made with ``encoding=None`` deliver raw bytes.
+    """
+    if isinstance(payload, (bytes, bytearray)):
+        return payload.decode("utf-8", "ignore")
+    return payload
+
+
 def get_device_info(config_entry: ConfigEntry) -> DeviceInfo:
     """Build device registry information for a camera."""
     data = config_entry.data

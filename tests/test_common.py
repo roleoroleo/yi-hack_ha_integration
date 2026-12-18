@@ -12,6 +12,7 @@ from custom_components.yi_hack.common import (
     YiHackInvalidResponseError,
     build_camera_url,
     get_status,
+    payload_text,
 )
 
 CAMERA_CONFIG = {
@@ -68,7 +69,11 @@ def test_get_status_maps_request_errors(mock_get: Mock) -> None:
     with pytest.raises(YiHackConnectionError):
         get_status(CAMERA_CONFIG)
 
+
 @pytest.mark.parametrize(
     ("payload", "expected"),
     [("on", "on"), (b"on", "on"), (bytearray(b"off"), "off"), (b"\xffyes", "yes")],
 )
+def test_payload_text(payload, expected) -> None:
+    """MQTT payloads become text whether delivered as str or bytes."""
+    assert payload_text(payload) == expected

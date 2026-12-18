@@ -19,7 +19,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers.aiohttp_client import async_aiohttp_proxy_stream
-from .common import get_device_info
+from .common import build_camera_url, get_device_info, payload_text
 from .const import (ALLWINNER, ALLWINNERV2, CONF_BOOST_SPEAKER, CONF_HACK_NAME,
                     CONF_MQTT_PREFIX, CONF_PTZ,
                     CONF_TOPIC_MOTION_DETECTION_IMAGE, DEFAULT_BRAND,
@@ -183,10 +183,7 @@ class YiHackCamera(Camera):
         @callback
         def message_received(msg):
             """Handle new MQTT messages."""
-            try:
-                payload = msg.payload.decode("utf-8", "ignore")
-            except:
-                payload = msg.payload
+            payload = payload_text(msg.payload)
 
             if payload in ["yes", "on"]:
                 self._state = True
@@ -524,10 +521,7 @@ class YiHackMqttCamera(Camera):
         @callback
         def message_received(msg):
             """Handle new MQTT messages."""
-            try:
-                payload = msg.payload.decode("utf-8", "ignore")
-            except:
-                payload = msg.payload
+            payload = payload_text(msg.payload)
 
             if payload in ["yes", "on"]:
                 self._state = True
