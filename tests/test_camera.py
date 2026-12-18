@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from homeassistant.components.camera import Camera, CameraEntityFeature
 
+from custom_components.yi_hack import camera as camera_module
 from custom_components.yi_hack.camera import (
     YiHackCamera,
     YiHackMqttCamera,
@@ -66,3 +67,23 @@ def test_motion_camera_does_not_offer_a_stream() -> None:
 
     assert not camera.supported_features & CameraEntityFeature.STREAM
     assert camera.supported_features & CameraEntityFeature.ON_OFF
+
+
+async def test_camera_turn_off_publishes_and_writes_state() -> None:
+    """Turning the camera off is awaited and written at once."""
+    camera = YiHackCamera.__new__(YiHackCamera)
+    camera.hass = Mock()
+    camera._name = "yi_hack_a2_c01c9f Cam"
+    camera._mqtt_enabled = True
+    camera._mqtt_cmnd_topic = "yicam/cmnd/camera/switch_on"
+    camera._state = True
+    camera.async_write_ha_state = Mock()
+
+    with patch.object(camera_module.mqtt, "async_publish", AsyncMock()) as publish:
+        await camera.async_turn_off()
+
+    publish.assert_awaited_once_with(
+        camera.hass, "yicam/cmnd/camera/switch_on", "no", 1, 0
+    )
+    assert camera.is_on is False
+    camera.async_write_ha_state.assert_called_once()

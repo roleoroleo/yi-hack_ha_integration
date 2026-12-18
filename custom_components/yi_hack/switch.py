@@ -195,20 +195,18 @@ class YiHackSwitch(SwitchEntity):
         if not self._mqtt_enabled:
             _LOGGER.warning("MQTT is not configured; command disabled for %s", self._name)
             return
-        self.hass.async_create_task(
-            mqtt.async_publish(self.hass, self._mqtt_cmnd_topic, "off", 1, 0)
-        )
+        await mqtt.async_publish(self.hass, self._mqtt_cmnd_topic, "off", 1, 0)
         self._state = False
+        self.async_write_ha_state()
 
     async def async_turn_on(self):
         """Turn on switch"""
         if not self._mqtt_enabled:
             _LOGGER.warning("MQTT is not configured; command disabled for %s", self._name)
             return
-        self.hass.async_create_task(
-            mqtt.async_publish(self.hass, self._mqtt_cmnd_topic, "on", 1, 0)
-        )
+        await mqtt.async_publish(self.hass, self._mqtt_cmnd_topic, "on", 1, 0)
         self._state = True
+        self.async_write_ha_state()
 
     @property
     def is_on(self):

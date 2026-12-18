@@ -112,10 +112,9 @@ class YiHackSelect(SelectEntity):
         if not self._mqtt_enabled:
             _LOGGER.warning("MQTT is not configured; command disabled for %s", self._name)
             return
-        self.hass.async_create_task(
-            mqtt.async_publish(self.hass, self._mqtt_cmnd_topic, option, 1, 0)
-        )
+        await mqtt.async_publish(self.hass, self._mqtt_cmnd_topic, option, 1, 0)
         self._state = option
+        self.async_write_ha_state()
 
     @property
     def name(self):

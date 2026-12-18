@@ -1,8 +1,9 @@
 """Tests for the MQTT-based yi-hack platforms."""
 
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock, patch
 
+import pytest
 from homeassistant.const import (
     CONF_HOST,
     CONF_MAC,
@@ -12,7 +13,7 @@ from homeassistant.const import (
     CONF_USERNAME,
 )
 
-from custom_components.yi_hack import binary_sensor, switch
+from custom_components.yi_hack import binary_sensor, select, switch
 from custom_components.yi_hack.const import (
     CONF_BIRTH_MSG,
     CONF_HACK_NAME,
@@ -68,3 +69,58 @@ async def test_switches_for_unknown_hack() -> None:
         "yi_hack_c01c9f_swso",
         "yi_hack_c01c9f_swro",
     ]
+
+
+def _mqtt_entity(cls):
+    """Build an MQTT command entity without a running Home Assistant."""
+    entity = cls.__new__(cls)
+    entity.hass = Mock()
+    entity._name = "yi_hack_c01c9f test"
+    entity._mqtt_enabled = True
+    entity._mqtt_cmnd_topic = "yicam/cmnd/camera/led"
+    entity._state = False
+    entity.async_write_ha_state = Mock()
+    return entity
+
+
+async def test_switch_turn_on_publishes_and_writes_state() -> None:
+    """The command is awaited and the new state is written at once."""
+    entity = _mqtt_entity(switch.YiHackSwitch)
+
+    with patch.object(switch.mqtt, "async_publish", AsyncMock()) as publish:
+        await entity.async_turn_on()
+
+    publish.assert_awaited_once_with(entity.hass, "yicam/cmnd/camera/led", "on", 1, 0)
+    assert entity.is_on is True
+    entity.async_write_ha_state.assert_called_once()
+
+
+async def test_switch_publish_failure_keeps_state() -> None:
+    """A failed publish surfaces the error and leaves the state untouched."""
+    entity = _mqtt_entity(switch.YiHackSwitch)
+
+    with (
+        patch.object(
+            switch.mqtt, "async_publish", AsyncMock(side_effect=RuntimeError("down"))
+        ),
+        pytest.raises(RuntimeError),
+    ):
+        await entity.async_turn_on()
+
+    assert entity.is_on is False
+    entity.async_write_ha_state.assert_not_called()
+
+
+async def test_select_option_publishes_and_writes_state() -> None:
+    """Selecting an option is awaited and written at once."""
+    entity = _mqtt_entity(select.YiHackSelect)
+    entity._state = "low"
+
+    with patch.object(select.mqtt, "async_publish", AsyncMock()) as publish:
+        await entity.async_select_option("high")
+
+    publish.assert_awaited_once_with(
+        entity.hass, "yicam/cmnd/camera/led", "high", 1, 0
+    )
+    assert entity.current_option == "high"
+    entity.async_write_ha_state.assert_called_once()
