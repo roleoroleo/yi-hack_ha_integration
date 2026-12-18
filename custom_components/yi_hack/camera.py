@@ -579,7 +579,8 @@ class YiHackMqttCamera(Camera):
     @property
     def supported_features(self) -> CameraEntityFeature:
         """Return supported features."""
-        return CameraEntityFeature.STREAM | CameraEntityFeature.ON_OFF
+        # Only still images from MQTT: there is no stream source to offer.
+        return CameraEntityFeature.ON_OFF
 
     async def async_turn_off(self):
         """Turn off camera"""

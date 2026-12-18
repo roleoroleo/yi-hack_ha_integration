@@ -2,9 +2,13 @@
 
 from unittest.mock import AsyncMock, Mock, patch
 
-from homeassistant.components.camera import Camera
+from homeassistant.components.camera import Camera, CameraEntityFeature
 
-from custom_components.yi_hack.camera import YiHackCamera, _stream_url
+from custom_components.yi_hack.camera import (
+    YiHackCamera,
+    YiHackMqttCamera,
+    _stream_url,
+)
 
 
 async def test_mjpeg_stream_falls_back_when_no_stream_link() -> None:
@@ -54,3 +58,11 @@ def test_stream_url_encodes_credentials() -> None:
         _stream_url({"high_res_stream": "rtsp://cam:554/ch0_0.h264"}, "us@r", "p:a/s@s%")
         == "rtsp://us%40r:p%3Aa%2Fs%40s%25@cam:554/ch0_0.h264"
     )
+
+
+def test_motion_camera_does_not_offer_a_stream() -> None:
+    """The MQTT motion camera has still images only, so no STREAM feature."""
+    camera = YiHackMqttCamera.__new__(YiHackMqttCamera)
+
+    assert not camera.supported_features & CameraEntityFeature.STREAM
+    assert camera.supported_features & CameraEntityFeature.ON_OFF
