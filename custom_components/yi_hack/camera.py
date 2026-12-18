@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from urllib.parse import quote
 
 import requests
 from requests.auth import HTTPBasicAuth
@@ -114,6 +115,24 @@ async def async_setup_entry(hass: HomeAssistant, config: ConfigEntry, async_add_
         True
     )
 
+def _stream_url(links, user: str, password: str) -> str | None:
+    """Return the best RTSP link from links.sh, with URL-encoded credentials."""
+    if not isinstance(links, dict):
+        return None
+
+    for key in (LINK_HIGH_RES_STREAM, LINK_LOW_RES_STREAM):
+        link = links.get(key)
+        if isinstance(link, str) and link:
+            break
+    else:
+        return None
+
+    if (user or password) and link.startswith("rtsp://"):
+        credentials = f"{quote(user, safe='')}:{quote(password, safe='')}"
+        link = f"rtsp://{credentials}@{link[len('rtsp://'):]}"
+    return link
+
+
 class YiHackCamera(Camera):
     """Define an implementation of a Yi Camera."""
 
@@ -223,7 +242,7 @@ class YiHackCamera(Camera):
         )
         self._state = True
 
-    async def stream_source(self) -> str:
+    async def stream_source(self) -> str | None:
         """Return the stream source."""
         def fetch_link():
             """Get URL from camera available links."""
@@ -234,24 +253,26 @@ class YiHackCamera(Camera):
             try:
                 response = requests.get(self._http_base_url + "/cgi-bin/links.sh",
                                         timeout=HTTP_TIMEOUT, auth=auth)
-                if response.status_code < 300:
-                    links: dict = response.json()
-                    stream_source: str = links.get(LINK_HIGH_RES_STREAM) or links.get(LINK_LOW_RES_STREAM)
-                    if self._user or self._password:
-                        stream_source = stream_source.replace(
-                            "rtsp://", f"rtsp://{self._user}:{self._password}@", 1
-                        )
-
-                    return stream_source
-
-            except requests.exceptions.RequestException as error:
+                if response.status_code >= 300:
+                    _LOGGER.error(
+                        "Error getting stream link from %s: HTTP %s",
+                        self._name,
+                        response.status_code,
+                    )
+                    return None
+                links = response.json()
+            except (requests.exceptions.RequestException, ValueError) as error:
                 _LOGGER.error(
                     "Error getting stream link from %s: %s",
                     self._name,
                     error,
                 )
+                return None
 
-            return None
+            stream_source = _stream_url(links, self._user, self._password)
+            if stream_source is None:
+                _LOGGER.error("Camera %s returned no stream link", self._name)
+            return stream_source
 
         return await self.hass.async_add_executor_job(fetch_link)
 

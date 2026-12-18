@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from homeassistant.components.camera import Camera
 
-from custom_components.yi_hack.camera import YiHackCamera
+from custom_components.yi_hack.camera import YiHackCamera, _stream_url
 
 
 async def test_mjpeg_stream_falls_back_when_no_stream_link() -> None:
@@ -26,3 +26,31 @@ async def test_mjpeg_stream_falls_back_when_no_stream_link() -> None:
 
     base_handler.assert_awaited_once_with(request)
     assert response is fallback_response
+
+
+def test_stream_url_prefers_high_resolution() -> None:
+    """The high-resolution link wins, the low one is the fallback."""
+    links = {
+        "high_res_stream": "rtsp://192.168.1.51/ch0_0.h264",
+        "low_res_stream": "rtsp://192.168.1.51/ch0_1.h264",
+    }
+    assert _stream_url(links, "", "") == "rtsp://192.168.1.51/ch0_0.h264"
+    assert (
+        _stream_url({"high_res_stream": "", "low_res_stream": "rtsp://cam/low"}, "", "")
+        == "rtsp://cam/low"
+    )
+
+
+def test_stream_url_without_links_returns_none() -> None:
+    """Missing or malformed links do not raise."""
+    assert _stream_url({}, "user", "pass") is None
+    assert _stream_url({"high_res_stream": None}, "user", "pass") is None
+    assert _stream_url(["rtsp://cam/high"], "user", "pass") is None
+
+
+def test_stream_url_encodes_credentials() -> None:
+    """Reserved characters in credentials do not break the RTSP URL."""
+    assert (
+        _stream_url({"high_res_stream": "rtsp://cam:554/ch0_0.h264"}, "us@r", "p:a/s@s%")
+        == "rtsp://us%40r:p%3Aa%2Fs%40s%25@cam:554/ch0_0.h264"
+    )
