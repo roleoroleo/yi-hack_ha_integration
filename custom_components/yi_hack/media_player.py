@@ -24,12 +24,11 @@ from homeassistant.const import (
     CONF_MAC,
     CONF_NAME,
     CONF_PASSWORD,
-    CONF_PORT,
     CONF_USERNAME,
     STATE_IDLE,
     STATE_PLAYING
 )
-from .common import get_device_info
+from .common import build_camera_url, get_device_info
 from .const import (
     ALLWINNER,
     ALLWINNERV2,
@@ -68,7 +67,6 @@ class YiHackMediaPlayer(MediaPlayerEntity):
         self._unique_id = self._device_name + "_mpca"
         self._mac = config.data[CONF_MAC]
         self._host = config.data[CONF_HOST]
-        self._port = config.data[CONF_PORT]
         self._user = config.data[CONF_USERNAME]
         self._password = config.data[CONF_PASSWORD]
         self._hack_name = config.data[CONF_HACK_NAME]
@@ -184,14 +182,17 @@ class YiHackMediaPlayer(MediaPlayerEntity):
         if self._user or self._password:
             auth = HTTPBasicAuth(self._user, self._password)
 
-        url_speaker = "http://" + self._host + ":" + str(self._port) + "/cgi-bin/speaker.sh"
+        query = {}
         if self._boost_speaker == "auto":
             if self._hack_name == MSTAR:
-                url_speaker += "?vol=4"
+                query["vol"] = "4"
             elif self._hack_name == ALLWINNERV2:
-                url_speaker += "?vol=3"
+                query["vol"] = "3"
         elif self._boost_speaker != "disabled":
-            url_speaker += "?vol=" + str(self._boost_speaker[-1])
+            query["vol"] = str(self._boost_speaker[-1])
+        url_speaker = build_camera_url(
+            self._config_entry.data, "cgi-bin/speaker.sh", query
+        )
 
         try:
             response = requests.post(

@@ -67,3 +67,8 @@ def test_get_status_maps_request_errors(mock_get: Mock) -> None:
 
     with pytest.raises(YiHackConnectionError):
         get_status(CAMERA_CONFIG)
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [("on", "on"), (b"on", "on"), (bytearray(b"off"), "off"), (b"\xffyes", "yes")],
+)

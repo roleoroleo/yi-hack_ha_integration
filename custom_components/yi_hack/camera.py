@@ -14,7 +14,7 @@ from homeassistant.components.camera import (Camera, CameraEntityFeature)
 from homeassistant.components.ffmpeg import CONF_EXTRA_ARGUMENTS, DATA_FFMPEG
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (CONF_HOST, CONF_MAC, CONF_NAME, CONF_PASSWORD,
-                                 CONF_PORT, CONF_USERNAME)
+                                 CONF_USERNAME)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_platform
@@ -148,7 +148,6 @@ class YiHackCamera(Camera):
         self._unique_id = self._device_name + "_caca"
         self._mac = config.data[CONF_MAC]
         self._host = config.data[CONF_HOST]
-        self._port = config.data[CONF_PORT]
         self._user = config.data[CONF_USERNAME]
         self._password = config.data[CONF_PASSWORD]
         self._hack_name = config.data[CONF_HACK_NAME]
@@ -163,17 +162,20 @@ class YiHackCamera(Camera):
         self._last_snapshot_at = 0.0
         self._snapshot_backoff_until = 0.0
 
-        self._http_base_url = "http://" + self._host
-        if self._port != 80:
-            self._http_base_url += ":" + str(self._port)
         # Low-resolution JPEGs are fast enough for dashboard previews. The
         # live RTSP stream remains high resolution.
-        self._still_image_url = self._http_base_url + "/cgi-bin/snapshot.sh?res=low&watermark=yes"
+        self._still_image_url = self._url(
+            "cgi-bin/snapshot.sh", {"res": "low", "watermark": "yes"}
+        )
 
         try:
             self._boost_speaker = config.data[CONF_BOOST_SPEAKER]
         except KeyError:
             self._boost_speaker = "auto"
+
+    def _url(self, path: str, query: dict[str, str] | None = None) -> str:
+        """Build a camera URL, IPv6 literals included."""
+        return build_camera_url(self._config_entry.data, path, query)
 
     async def async_added_to_hass(self):
         """Subscribe to MQTT events."""
@@ -249,7 +251,7 @@ class YiHackCamera(Camera):
                 auth = HTTPBasicAuth(self._user, self._password)
 
             try:
-                response = requests.get(self._http_base_url + "/cgi-bin/links.sh",
+                response = requests.get(self._url("cgi-bin/links.sh"),
                                         timeout=HTTP_TIMEOUT, auth=auth)
                 if response.status_code >= 300:
                     _LOGGER.error(
@@ -356,7 +358,11 @@ class YiHackCamera(Camera):
             auth = HTTPBasicAuth(self._user, self._password)
 
         try:
-            response = requests.get("http://" + self._host + ":" + str(self._port) + "/cgi-bin/ptz.sh?dir=" + movement + "&time=" + travel_time_str, timeout=HTTP_TIMEOUT, auth=auth)
+            response = requests.get(
+                self._url("cgi-bin/ptz.sh", {"dir": movement, "time": travel_time_str}),
+                timeout=HTTP_TIMEOUT,
+                auth=auth,
+            )
             if response.status_code >= 300:
                 _LOGGER.error("Failed to send ptz command to device %s", self._host)
         except requests.exceptions.RequestException as error:
@@ -383,7 +389,13 @@ class YiHackCamera(Camera):
             auth = HTTPBasicAuth(self._user, self._password)
 
         try:
-            response = requests.get(f"http://{self._host}:{self._port}/cgi-bin/preset.sh?action=go_preset&num={preset_id}", timeout=HTTP_TIMEOUT, auth=auth)
+            response = requests.get(
+                self._url(
+                    "cgi-bin/preset.sh", {"action": "go_preset", "num": str(preset_id)}
+                ),
+                timeout=HTTP_TIMEOUT,
+                auth=auth,
+            )
             if response.status_code >= 300:
                 _LOGGER.error(f"Failed to send go to preset command to device {self._host}")
         except requests.exceptions.RequestException as error:
@@ -403,14 +415,15 @@ class YiHackCamera(Camera):
             auth = HTTPBasicAuth(self._user, self._password)
 
         try:
-            url_speak = "http://" + self._host + ":" + str(self._port) + "/cgi-bin/speak.sh?lang=" + language
+            query = {"lang": language}
             if self._boost_speaker == "auto":
                 if self._hack_name == MSTAR:
-                    url_speak = "http://" + self._host + ":" + str(self._port) + "/cgi-bin/speak.sh?lang=" + language + "&vol=4";
+                    query["vol"] = "4"
                 elif self._hack_name == ALLWINNERV2:
-                    url_speak = "http://" + self._host + ":" + str(self._port) + "/cgi-bin/speak.sh?lang=" + language + "&vol=3";
+                    query["vol"] = "3"
             elif self._boost_speaker != "disabled":
-                url_speak = "http://" + self._host + ":" + str(self._port) + "/cgi-bin/speak.sh?lang=" + language + "&vol=" + str(self._boost_speaker[-1]);
+                query["vol"] = str(self._boost_speaker[-1])
+            url_speak = self._url("cgi-bin/speak.sh", query)
 
             response = requests.post(url_speak, data=sentence, timeout=HTTP_TIMEOUT, auth=auth)
             if response.status_code >= 300:
@@ -439,7 +452,7 @@ class YiHackCamera(Camera):
             auth = HTTPBasicAuth(self._user, self._password)
 
         try:
-            response = requests.get(f"http://{self._host}:{self._port}/cgi-bin/reboot.sh", timeout=HTTP_TIMEOUT, auth=auth)
+            response = requests.get(self._url("cgi-bin/reboot.sh"), timeout=HTTP_TIMEOUT, auth=auth)
             if response.status_code >= 300:
                 _LOGGER.error(f"Failed to send reboot command to device {self._host}")
         except requests.exceptions.RequestException as error:
@@ -494,7 +507,6 @@ class YiHackMqttCamera(Camera):
         self._unique_id = self._device_name + "_camd"
         self._mac = config.data[CONF_MAC]
         self._host = config.data[CONF_HOST]
-        self._port = config.data[CONF_PORT]
         self._user = config.data[CONF_USERNAME]
         self._password = config.data[CONF_PASSWORD]
         self._image_topic = config.data[CONF_MQTT_PREFIX] + "/" + config.data[CONF_TOPIC_MOTION_DETECTION_IMAGE]

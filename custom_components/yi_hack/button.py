@@ -11,7 +11,6 @@ from homeassistant.const import (
     CONF_HOST,
     CONF_MAC,
     CONF_PASSWORD,
-    CONF_PORT,
     CONF_USERNAME,
 )
 from homeassistant.core import HomeAssistant
@@ -19,7 +18,7 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from requests.auth import HTTPBasicAuth
 
-from .common import get_device_info
+from .common import build_camera_url, get_device_info
 from .const import HTTP_TIMEOUT
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,8 +43,8 @@ class YiHackRestartButton(ButtonEntity):
 
     def __init__(self, config_entry: ConfigEntry) -> None:
         """Initialize the restart button."""
+        self._config_entry = config_entry
         self._host = config_entry.data[CONF_HOST]
-        self._port = config_entry.data[CONF_PORT]
         self._username = config_entry.data[CONF_USERNAME]
         self._password = config_entry.data[CONF_PASSWORD]
 
@@ -60,7 +59,7 @@ class YiHackRestartButton(ButtonEntity):
 
         try:
             response = requests.get(
-                f"http://{self._host}:{self._port}/cgi-bin/reboot.sh",
+                build_camera_url(self._config_entry.data, "cgi-bin/reboot.sh"),
                 timeout=HTTP_TIMEOUT,
                 auth=auth,
             )

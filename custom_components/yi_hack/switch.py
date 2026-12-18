@@ -6,7 +6,7 @@ import logging
 from homeassistant.components import mqtt
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import (CONF_HOST, CONF_MAC, CONF_NAME,
-                                 CONF_PASSWORD, CONF_PORT, CONF_USERNAME)
+                                 CONF_PASSWORD, CONF_USERNAME)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from .common import get_device_info
@@ -94,7 +94,6 @@ class YiHackSwitch(SwitchEntity):
         self._device_name = config.data[CONF_NAME]
         self._mac = config.data[CONF_MAC]
         self._host = config.data[CONF_HOST]
-        self._port = config.data[CONF_PORT]
         self._user = config.data[CONF_USERNAME]
         self._password = config.data[CONF_PASSWORD]
         self._switch_type = switch_type
