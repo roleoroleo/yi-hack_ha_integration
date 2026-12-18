@@ -71,5 +71,49 @@
         "name": "Firmware"
       }
     }
+  },
+  "services": {
+    "ptz": {
+      "name": "PTZ",
+      "description": "Gira o inclina una cámara yi-hack.",
+      "fields": {
+        "movement": {
+          "name": "Movimiento",
+          "description": "Dirección del movimiento."
+        },
+        "travel_time": {
+          "name": "Duración del movimiento",
+          "description": "Durante cuánto tiempo se mueve la cámara, en segundos. Predeterminado: 0,3."
+        }
+      }
+    },
+    "move_to_preset": {
+      "name": "Ir a una posición predefinida",
+      "description": "Apunta una cámara yi-hack a una posición predefinida guardada.",
+      "fields": {
+        "preset_id": {
+          "name": "ID de la posición",
+          "description": "ID de la posición predefinida a la que ir."
+        }
+      }
+    },
+    "speak": {
+      "name": "Hablar",
+      "description": "Pronuncia una frase por el altavoz de la cámara. Requiere el motor TTS de yi-hack-utils.",
+      "fields": {
+        "language": {
+          "name": "Idioma",
+          "description": "Idioma del motor TTS."
+        },
+        "sentence": {
+          "name": "Frase",
+          "description": "Frase que se va a pronunciar."
+        }
+      }
+    },
+    "reboot": {
+      "name": "Reiniciar",
+      "description": "Reinicia una cámara yi-hack."
+    }
   }
 }

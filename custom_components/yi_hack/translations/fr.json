@@ -71,5 +71,49 @@
         "name": "Micrologiciel"
       }
     }
+  },
+  "services": {
+    "ptz": {
+      "name": "PTZ",
+      "description": "Fait pivoter ou incliner une caméra yi-hack.",
+      "fields": {
+        "movement": {
+          "name": "Mouvement",
+          "description": "Direction du mouvement."
+        },
+        "travel_time": {
+          "name": "Durée du mouvement",
+          "description": "Durée pendant laquelle la caméra se déplace, en secondes. Par défaut : 0,3."
+        }
+      }
+    },
+    "move_to_preset": {
+      "name": "Aller à une position prédéfinie",
+      "description": "Oriente une caméra yi-hack vers une position prédéfinie enregistrée.",
+      "fields": {
+        "preset_id": {
+          "name": "ID de la position",
+          "description": "ID de la position prédéfinie à atteindre."
+        }
+      }
+    },
+    "speak": {
+      "name": "Parler",
+      "description": "Prononce une phrase via le haut-parleur de la caméra. Nécessite le moteur TTS de yi-hack-utils.",
+      "fields": {
+        "language": {
+          "name": "Langue",
+          "description": "Langue du moteur TTS."
+        },
+        "sentence": {
+          "name": "Phrase",
+          "description": "Phrase à prononcer."
+        }
+      }
+    },
+    "reboot": {
+      "name": "Redémarrer",
+      "description": "Redémarre une caméra yi-hack."
+    }
   }
 }

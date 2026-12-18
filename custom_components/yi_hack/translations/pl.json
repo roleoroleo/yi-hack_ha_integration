@@ -71,5 +71,49 @@
         "name": "Oprogramowanie układowe"
       }
     }
+  },
+  "services": {
+    "ptz": {
+      "name": "PTZ",
+      "description": "Obraca lub pochyla kamerę yi-hack.",
+      "fields": {
+        "movement": {
+          "name": "Ruch",
+          "description": "Kierunek ruchu."
+        },
+        "travel_time": {
+          "name": "Czas ruchu",
+          "description": "Jak długo kamera się porusza, w sekundach. Domyślnie: 0,3."
+        }
+      }
+    },
+    "move_to_preset": {
+      "name": "Przejdź do zapisanej pozycji",
+      "description": "Kieruje kamerę yi-hack na zapisaną pozycję.",
+      "fields": {
+        "preset_id": {
+          "name": "ID pozycji",
+          "description": "ID zapisanej pozycji, na którą ma się ustawić kamera."
+        }
+      }
+    },
+    "speak": {
+      "name": "Mów",
+      "description": "Wypowiada zdanie przez głośnik kamery. Wymaga silnika TTS z yi-hack-utils.",
+      "fields": {
+        "language": {
+          "name": "Język",
+          "description": "Język silnika TTS."
+        },
+        "sentence": {
+          "name": "Zdanie",
+          "description": "Zdanie do wypowiedzenia."
+        }
+      }
+    },
+    "reboot": {
+      "name": "Uruchom ponownie",
+      "description": "Uruchamia ponownie kamerę yi-hack."
+    }
   }
 }

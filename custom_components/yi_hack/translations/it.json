@@ -71,5 +71,49 @@
         "name": "Firmware"
       }
     }
+  },
+  "services": {
+    "ptz": {
+      "name": "PTZ",
+      "description": "Ruota o inclina una telecamera yi-hack.",
+      "fields": {
+        "movement": {
+          "name": "Movimento",
+          "description": "Direzione del movimento."
+        },
+        "travel_time": {
+          "name": "Durata del movimento",
+          "description": "Per quanto tempo si muove la telecamera, in secondi. Predefinito: 0,3."
+        }
+      }
+    },
+    "move_to_preset": {
+      "name": "Vai alla posizione preimpostata",
+      "description": "Punta una telecamera yi-hack su una posizione preimpostata salvata.",
+      "fields": {
+        "preset_id": {
+          "name": "ID della posizione",
+          "description": "ID della posizione preimpostata da raggiungere."
+        }
+      }
+    },
+    "speak": {
+      "name": "Parla",
+      "description": "Pronuncia una frase dall’altoparlante della telecamera. Richiede il motore TTS di yi-hack-utils.",
+      "fields": {
+        "language": {
+          "name": "Lingua",
+          "description": "Lingua del motore TTS."
+        },
+        "sentence": {
+          "name": "Frase",
+          "description": "Frase da pronunciare."
+        }
+      }
+    },
+    "reboot": {
+      "name": "Riavvia",
+      "description": "Riavvia una telecamera yi-hack."
+    }
   }
 }

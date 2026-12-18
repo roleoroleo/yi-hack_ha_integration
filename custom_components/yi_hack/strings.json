@@ -71,5 +71,49 @@
         "name": "Firmware"
       }
     }
+  },
+  "services": {
+    "ptz": {
+      "name": "PTZ",
+      "description": "Pans or tilts a yi-hack camera.",
+      "fields": {
+        "movement": {
+          "name": "Movement",
+          "description": "Direction of the movement."
+        },
+        "travel_time": {
+          "name": "Travel time",
+          "description": "How long the camera moves, in seconds. Default: 0.3."
+        }
+      }
+    },
+    "move_to_preset": {
+      "name": "Move to preset",
+      "description": "Aims a yi-hack camera at a saved preset.",
+      "fields": {
+        "preset_id": {
+          "name": "Preset ID",
+          "description": "ID of the preset to move to."
+        }
+      }
+    },
+    "speak": {
+      "name": "Speak",
+      "description": "Speaks a sentence through the camera speaker. Requires the TTS engine from yi-hack-utils.",
+      "fields": {
+        "language": {
+          "name": "Language",
+          "description": "Language of the TTS engine."
+        },
+        "sentence": {
+          "name": "Sentence",
+          "description": "Sentence to speak."
+        }
+      }
+    },
+    "reboot": {
+      "name": "Reboot",
+      "description": "Reboots a yi-hack camera."
+    }
   }
 }
