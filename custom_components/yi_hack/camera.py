@@ -14,7 +14,7 @@ from homeassistant.components.camera import (Camera, CameraEntityFeature)
 from homeassistant.components.ffmpeg import CONF_EXTRA_ARGUMENTS, DATA_FFMPEG
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (CONF_HOST, CONF_MAC, CONF_NAME, CONF_PASSWORD,
-                                 CONF_PORT, CONF_USERNAME, STATE_OFF, STATE_ON)
+                                 CONF_PORT, CONF_USERNAME)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_platform
@@ -467,13 +467,6 @@ class YiHackCamera(Camera):
         return self._state
 
     @property
-    def state(self):
-        """Return "on" if entity is on."""
-        if self._state:
-            return STATE_ON
-        return STATE_OFF
-
-    @property
     def unique_id(self):
         """Return a unique ID."""
         return self._unique_id
@@ -619,13 +612,6 @@ class YiHackMqttCamera(Camera):
     def is_on(self):
         """Determine whether the camera is on."""
         return self._state
-
-    @property
-    def state(self):
-        """Return "on" if entity is on."""
-        if self._state:
-            return STATE_ON
-        return STATE_OFF
 
     @property
     def unique_id(self):

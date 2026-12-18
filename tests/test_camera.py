@@ -2,7 +2,8 @@
 
 from unittest.mock import AsyncMock, Mock, patch
 
-from homeassistant.components.camera import Camera, CameraEntityFeature
+import pytest
+from homeassistant.components.camera import Camera, CameraEntityFeature, CameraState
 
 from custom_components.yi_hack import camera as camera_module
 from custom_components.yi_hack.camera import (
@@ -87,3 +88,15 @@ async def test_camera_turn_off_publishes_and_writes_state() -> None:
     )
     assert camera.is_on is False
     camera.async_write_ha_state.assert_called_once()
+
+
+@pytest.mark.parametrize("camera_class", [YiHackCamera, YiHackMqttCamera])
+def test_camera_state_comes_from_home_assistant(camera_class) -> None:
+    """On/off is reported via is_on; the state keeps Home Assistant's values."""
+    assert "state" not in camera_class.__dict__
+
+    camera = camera_class.__new__(camera_class)
+    camera._state = False
+
+    assert camera.is_on is False
+    assert camera.state == CameraState.IDLE
