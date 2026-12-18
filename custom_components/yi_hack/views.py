@@ -19,7 +19,7 @@ from homeassistant.const import (
     CONF_USERNAME,
 )
 from homeassistant.core import HomeAssistant
-from multidict import CIMultiDict
+from multidict import CIMultiDict, MultiDict
 
 from .common import build_camera_url
 from .const import (
@@ -29,6 +29,28 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# Request headers never forwarded to the camera. Authorization, Cookie and
+# Proxy-Authorization carry Home Assistant credentials, which must not reach
+# the camera over plain HTTP; the camera's own credentials are added below.
+_EXCLUDED_REQUEST_HEADERS = frozenset(
+    name.lower()
+    for name in (
+        hdrs.AUTHORIZATION,
+        hdrs.CONTENT_ENCODING,
+        hdrs.CONTENT_LENGTH,
+        hdrs.COOKIE,
+        hdrs.HOST,
+        hdrs.PROXY_AUTHORIZATION,
+        hdrs.SEC_WEBSOCKET_EXTENSIONS,
+        hdrs.SEC_WEBSOCKET_KEY,
+        hdrs.SEC_WEBSOCKET_PROTOCOL,
+        hdrs.SEC_WEBSOCKET_VERSION,
+    )
+)
+
+# Query parameters used by Home Assistant itself (signed-path token).
+_EXCLUDED_QUERY_PARAMS = frozenset({"authSig"})
 
 
 class VideoProxyView(HomeAssistantView):
@@ -122,7 +144,7 @@ class VideoProxyView(HomeAssistantView):
             request.method,
             url,
             headers=source_header,
-            params=request.query,
+            params=_forward_query(request),
             allow_redirects=False,
             data=data,
         ) as result:
@@ -150,17 +172,9 @@ def _init_header(request: web.Request) -> CIMultiDict | dict[str, str]:
     """Create initial header."""
     headers = {}
 
-    # Filter flags
+    # Filter flags and Home Assistant credentials
     for name, value in request.headers.items():
-        if name in (
-            hdrs.CONTENT_LENGTH,
-            hdrs.CONTENT_ENCODING,
-            hdrs.SEC_WEBSOCKET_EXTENSIONS,
-            hdrs.SEC_WEBSOCKET_PROTOCOL,
-            hdrs.SEC_WEBSOCKET_VERSION,
-            hdrs.SEC_WEBSOCKET_KEY,
-            hdrs.HOST,
-        ):
+        if name.lower() in _EXCLUDED_REQUEST_HEADERS:
             continue
         headers[name] = value
 
@@ -187,6 +201,15 @@ def _init_header(request: web.Request) -> CIMultiDict | dict[str, str]:
     headers[hdrs.X_FORWARDED_PROTO] = forward_proto
 
     return headers
+
+
+def _forward_query(request: web.Request) -> MultiDict[str]:
+    """Return the query to forward, without Home Assistant's own parameters."""
+    return MultiDict(
+        (key, value)
+        for key, value in request.query.items()
+        if key not in _EXCLUDED_QUERY_PARAMS
+    )
 
 
 def _response_header(response: aiohttp.ClientResponse) -> dict[str, str]:
