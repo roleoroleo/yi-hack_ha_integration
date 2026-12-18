@@ -1,13 +1,12 @@
 """Support for yi-hack switches."""
 
-import asyncio
 import logging
 
 from homeassistant.components import mqtt
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import (CONF_HOST, CONF_MAC, CONF_NAME,
                                  CONF_PASSWORD, CONF_USERNAME)
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from .common import get_device_info, payload_text
 from .const import (ALLWINNER, ALLWINNERV2, CONF_HACK_NAME, DEFAULT_BRAND,
