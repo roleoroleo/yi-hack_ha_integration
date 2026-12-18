@@ -1,16 +1,15 @@
 """Support for output tts to the yi-hack cam."""
 from __future__ import annotations
 
-import asyncio
 import logging
 import subprocess
-import threading
+from typing import Any
 
 import requests
 from requests.auth import HTTPBasicAuth
-from typing import Any
 
 from homeassistant.components import media_source
+from homeassistant.components.ffmpeg import DATA_FFMPEG
 from homeassistant.components.media_player import (
     BrowseMedia,
     MediaType,
@@ -28,7 +27,6 @@ from homeassistant.const import (
     CONF_PORT,
     CONF_USERNAME,
     STATE_IDLE,
-    STATE_ON,
     STATE_PLAYING
 )
 from .common import get_device_info
@@ -43,6 +41,9 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# Upper bound for converting one media file to PCM.
+FFMPEG_TIMEOUT = 60
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
     """Set up the Yi Camera media player from a config entry."""
@@ -71,9 +72,8 @@ class YiHackMediaPlayer(MediaPlayerEntity):
         self._user = config.data[CONF_USERNAME]
         self._password = config.data[CONF_PASSWORD]
         self._hack_name = config.data[CONF_HACK_NAME]
-        # Assume that the media player is not in Play mode
-        self._state = None
-        self._playing = threading.Lock()
+        # Only read and written in the event loop, so check-and-set is atomic.
+        self._playing = False
         try:
             self._boost_speaker = config.data[CONF_BOOST_SPEAKER]
         except KeyError:
@@ -97,13 +97,9 @@ class YiHackMediaPlayer(MediaPlayerEntity):
     @property
     def state(self):
         """Return the state of the device."""
-        if self._state:
-            if self._playing.locked():
-                return STATE_PLAYING
-            else:
-                return STATE_IDLE
-
-        return STATE_ON
+        if self._playing:
+            return STATE_PLAYING
+        return STATE_IDLE
 
     @property
     def device_info(self):
@@ -123,40 +119,6 @@ class YiHackMediaPlayer(MediaPlayerEntity):
         announce: bool | None = None, **kwargs: Any
     ) -> None:
         """Send the play_media command to the media player."""
-
-        def _perform_speaker(data):
-            auth = None
-            if self._user or self._password:
-                auth = HTTPBasicAuth(self._user, self._password)
-
-            self._playing.acquire()
-
-            response = None
-
-            try:
-                url_speaker = "http://" + self._host + ":" + str(self._port) + "/cgi-bin/speaker.sh"
-                if self._boost_speaker == "auto":
-                    if self._hack_name == MSTAR:
-                        url_speaker = "http://" + self._host + ":" + str(self._port) + "/cgi-bin/speaker.sh?vol=4";
-                    elif self._hack_name == ALLWINNERV2:
-                        url_speaker = "http://" + self._host + ":" + str(self._port) + "/cgi-bin/speaker.sh?vol=3";
-                elif self._boost_speaker != "disabled":
-                    url_speaker = "http://" + self._host + ":" + str(self._port) + "/cgi-bin/speaker.sh?vol=" + str(self._boost_speaker[-1]);
-
-                response = requests.post(url_speaker, data=data, timeout=HTTP_TIMEOUT, headers={'Content-Type': 'application/octet-stream'}, auth=auth)
-                if response.status_code >= 300:
-                    _LOGGER.error("Failed to send speaker command to device %s", self._host)
-            except requests.exceptions.RequestException as error:
-                _LOGGER.error("Failed to send speaker command to device %s: error %s", self._host, error)
-
-            if response is None:
-                _LOGGER.error("Failed to send speak command to device %s: error unknown", self._host)
-
-            self._playing.release()
-
-        def _perform_cmd(p_cmd):
-            return subprocess.run(p_cmd, check=False, shell=False, stdout=subprocess.PIPE).stdout
-
         if media_source.is_media_source_id(media_id):
             media_type = MediaType.MUSIC
             play_item = await media_source.async_resolve_media(self.hass, media_id)
@@ -170,17 +132,86 @@ class YiHackMediaPlayer(MediaPlayerEntity):
             )
             return
 
-        if self._playing.locked():
+        if self._playing:
             _LOGGER.error("Failed to send speaker command, device %s is busy", self._host)
             return
 
-        cmd = ["ffmpeg", "-i", media_id, "-f", "s16le", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", "-"]
-        data = await self.hass.async_add_executor_job(_perform_cmd, cmd)
+        ffmpeg_binary = self.hass.data[DATA_FFMPEG].binary
+        self._playing = True
+        self.async_write_ha_state()
+        try:
+            data = await self.hass.async_add_executor_job(
+                self._convert_to_pcm, ffmpeg_binary, media_id
+            )
+            if data:
+                await self.hass.async_add_executor_job(self._send_to_speaker, data)
+            else:
+                _LOGGER.error(
+                    "Failed to send data to speaker %s, no data available", self._host
+                )
+        finally:
+            self._playing = False
+            self.async_write_ha_state()
 
-        if data is not None and len(data) > 0:
-            await self.hass.async_add_executor_job(_perform_speaker, data)
-        else:
-            _LOGGER.error("Failed to send data to speaker %s, no data available", self._host)
+    def _convert_to_pcm(self, ffmpeg_binary: str, media_id: str) -> bytes | None:
+        """Convert a media URL to the raw PCM format the camera speaker expects."""
+        cmd = [
+            ffmpeg_binary, "-i", media_id, "-f", "s16le", "-acodec", "pcm_s16le",
+            "-ar", "16000", "-ac", "1", "-",
+        ]
+        try:
+            return subprocess.run(
+                cmd,
+                check=False,
+                shell=False,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                timeout=FFMPEG_TIMEOUT,
+            ).stdout
+        except subprocess.TimeoutExpired:
+            _LOGGER.error(
+                "ffmpeg took more than %s s to convert media for %s",
+                FFMPEG_TIMEOUT,
+                self._host,
+            )
+        except OSError as error:
+            _LOGGER.error("Unable to run ffmpeg for %s: %s", self._host, error)
+        return None
+
+    def _send_to_speaker(self, data: bytes) -> None:
+        """Send raw PCM audio to the camera speaker."""
+        auth = None
+        if self._user or self._password:
+            auth = HTTPBasicAuth(self._user, self._password)
+
+        url_speaker = "http://" + self._host + ":" + str(self._port) + "/cgi-bin/speaker.sh"
+        if self._boost_speaker == "auto":
+            if self._hack_name == MSTAR:
+                url_speaker += "?vol=4"
+            elif self._hack_name == ALLWINNERV2:
+                url_speaker += "?vol=3"
+        elif self._boost_speaker != "disabled":
+            url_speaker += "?vol=" + str(self._boost_speaker[-1])
+
+        try:
+            response = requests.post(
+                url_speaker,
+                data=data,
+                timeout=HTTP_TIMEOUT,
+                headers={"Content-Type": "application/octet-stream"},
+                auth=auth,
+            )
+        except requests.exceptions.RequestException as error:
+            _LOGGER.error(
+                "Failed to send speaker command to device %s: error %s", self._host, error
+            )
+            return
+        if response.status_code >= 300:
+            _LOGGER.error(
+                "Failed to send speaker command to device %s: HTTP %s",
+                self._host,
+                response.status_code,
+            )
 
     async def async_browse_media(
         self,
