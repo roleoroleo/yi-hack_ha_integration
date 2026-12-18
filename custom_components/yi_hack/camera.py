@@ -10,6 +10,10 @@ import voluptuous as vol
 from haffmpeg.camera import CameraMjpeg
 from homeassistant.components import mqtt
 from homeassistant.components.camera import (Camera, CameraEntityFeature)
+try:
+    from homeassistant.components.camera import CameraEntityCapabilities
+except ImportError:  # Home Assistant older than 2026.11
+    CameraEntityCapabilities = None
 from homeassistant.components.ffmpeg import CONF_EXTRA_ARGUMENTS, DATA_FFMPEG
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (CONF_HOST, CONF_MAC, CONF_NAME, CONF_PASSWORD,
@@ -155,6 +159,14 @@ class YiHackCamera(Camera):
             self._boost_speaker = config.data[CONF_BOOST_SPEAKER]
         except KeyError:
             self._boost_speaker = "auto"
+
+        # Two-way audio (Home Assistant 2026.11+). The camera exposes an RTSP
+        # audio backchannel when the firmware RTSP server is "standard" and
+        # "ONVIF audio decoder (backchannel)" is enabled.
+        if CameraEntityCapabilities is not None:
+            self._attr_camera_entity_capabilities = CameraEntityCapabilities(
+                two_way_audio=True
+            )
 
     async def async_added_to_hass(self):
         """Subscribe to MQTT events."""
