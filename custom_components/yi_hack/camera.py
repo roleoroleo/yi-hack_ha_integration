@@ -27,6 +27,11 @@ from .const import (ALLWINNER, ALLWINNERV2, CONF_BOOST_SPEAKER, CONF_HACK_NAME,
                     MSTAR, SERVICE_MOVE_TO_PRESET, SERVICE_PTZ,
                     SERVICE_REBOOT, SERVICE_SPEAK)
 
+try:
+    from homeassistant.components.camera import CameraEntityCapabilities
+except ImportError:  # Home Assistant before 2026.11
+    CameraEntityCapabilities = None
+
 _LOGGER = logging.getLogger(__name__)
 
 DIR_UP = "up"
@@ -131,6 +136,11 @@ def _stream_url(links, user: str, password: str) -> str | None:
         credentials = f"{quote(user, safe='')}:{quote(password, safe='')}"
         link = f"rtsp://{credentials}@{link[len('rtsp://'):]}"
     return link
+
+
+def _two_way_audio(links) -> bool:
+    """Return whether the stream in links.sh also takes sound (ONVIF backchannel)."""
+    return isinstance(links, dict) and links.get("two_way_audio") == "yes"
 
 
 class YiHackCamera(Camera):
@@ -242,7 +252,7 @@ class YiHackCamera(Camera):
     async def stream_source(self) -> str | None:
         """Return the stream source."""
         def fetch_link():
-            """Get URL from camera available links."""
+            """Get the available links from the camera."""
             auth = None
             if self._user or self._password:
                 auth = HTTPBasicAuth(self._user, self._password)
@@ -265,13 +275,23 @@ class YiHackCamera(Camera):
                     error,
                 )
                 return None
+            return links
 
-            stream_source = _stream_url(links, self._user, self._password)
-            if stream_source is None:
-                _LOGGER.error("Camera %s returned no stream link", self._name)
-            return stream_source
+        links = await self.hass.async_add_executor_job(fetch_link)
+        if links is None:
+            return None
 
-        return await self.hass.async_add_executor_job(fetch_link)
+        # Home Assistant reads the stream source when the camera is added and
+        # each time it is opened, so a change on the camera is noticed here.
+        if CameraEntityCapabilities is not None:
+            self._attr_camera_entity_capabilities = CameraEntityCapabilities(
+                two_way_audio=_two_way_audio(links)
+            )
+
+        stream_source = _stream_url(links, self._user, self._password)
+        if stream_source is None:
+            _LOGGER.error("Camera %s returned no stream link", self._name)
+        return stream_source
 
     async def async_camera_image(
         self, width: int | None = None, height: int | None = None
