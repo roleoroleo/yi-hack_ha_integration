@@ -11,6 +11,7 @@ from custom_components.yi_hack.camera import (
     YiHackCamera,
     YiHackMqttCamera,
     _stream_url,
+    _two_way_audio,
 )
 
 
@@ -61,6 +62,70 @@ def test_stream_url_encodes_credentials() -> None:
         _stream_url({"high_res_stream": "rtsp://cam:554/ch0_0.h264"}, "us@r", "p:a/s@s%")
         == "rtsp://us%40r:p%3Aa%2Fs%40s%25@cam:554/ch0_0.h264"
     )
+
+
+def test_two_way_audio_needs_an_explicit_yes() -> None:
+    """Firmwares that do not report it keep working as before."""
+    assert _two_way_audio({"two_way_audio": "yes"}) is True
+    assert _two_way_audio({"two_way_audio": "no"}) is False
+    assert _two_way_audio({"high_res_stream": "rtsp://cam/high"}) is False
+    assert _two_way_audio(["yes"]) is False
+
+
+@pytest.mark.parametrize(("reported", "expected"), [("yes", True), (None, False)])
+async def test_stream_source_updates_two_way_audio(reported, expected) -> None:
+    """The capability follows what the camera answers in links.sh."""
+    links = {"high_res_stream": "rtsp://cam/ch0_0.h264"}
+    if reported is not None:
+        links["two_way_audio"] = reported
+
+    async def run(func, *args):
+        return func(*args)
+
+    camera = YiHackCamera.__new__(YiHackCamera)
+    camera.hass = Mock(async_add_executor_job=run)
+    camera._name = "yi_hack_a2_c01c9f Cam"
+    camera._user = ""
+    camera._password = ""
+    capabilities = Mock()
+
+    with (
+        patch.object(camera, "_url", return_value="http://cam/cgi-bin/links.sh"),
+        patch.object(
+            camera_module.requests,
+            "get",
+            return_value=Mock(status_code=200, json=lambda: links),
+        ),
+        patch.object(camera_module, "CameraEntityCapabilities", capabilities),
+    ):
+        assert await camera.stream_source() == "rtsp://cam/ch0_0.h264"
+
+    capabilities.assert_called_once_with(two_way_audio=expected)
+    assert camera._attr_camera_entity_capabilities is capabilities.return_value
+
+
+async def test_stream_source_without_two_way_audio_in_home_assistant() -> None:
+    """Home Assistant before 2026.11 has no capability to set."""
+    async def run(func, *args):
+        return func(*args)
+
+    camera = YiHackCamera.__new__(YiHackCamera)
+    camera.hass = Mock(async_add_executor_job=run)
+    camera._name = "yi_hack_a2_c01c9f Cam"
+    camera._user = ""
+    camera._password = ""
+    links = {"high_res_stream": "rtsp://cam/high", "two_way_audio": "yes"}
+
+    with (
+        patch.object(camera, "_url", return_value="http://cam/cgi-bin/links.sh"),
+        patch.object(
+            camera_module.requests,
+            "get",
+            return_value=Mock(status_code=200, json=lambda: links),
+        ),
+        patch.object(camera_module, "CameraEntityCapabilities", None),
+    ):
+        assert await camera.stream_source() == "rtsp://cam/high"
 
 
 def test_motion_camera_does_not_offer_a_stream() -> None:

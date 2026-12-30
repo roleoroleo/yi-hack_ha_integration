@@ -29,6 +29,7 @@ The wizard will connect to your cam and will install the following entities:
 - firmware update availability
 - diagnostic sensors for Wi-Fi quality, free storage and uptime, using one shared status request
 - ptz service (*)
+- two-way audio in the Home Assistant live view (*), with Home Assistant 2026.11 or newer and its "Two-way audio" preview feature
 - speak service (only available if you install the internal tts engine from here https://github.com/roleoroleo/yi-hack-utils)
 
 (*) available only if your cam supports it.
